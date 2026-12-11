@@ -7,6 +7,16 @@ VALID_TYPES = {"outpatient", "emergency", "inpatient"}
 MAX_REASON_LENGTH = 200
 
 
+# helper
+def _check_encounter_id(encounter_id):
+    if (
+        isinstance(encounter_id, bool)
+        or not isinstance(encounter_id, int)
+        or not 1 <= encounter_id <= MAX_SQLITE_INT
+    ):
+        raise ValueError("Encounter id must be a positive whole number.")
+
+
 def start_encounter(mrn, encounter_type, reason):
     encounter_type = _clean_text(encounter_type, "Type").lower()
     if encounter_type not in VALID_TYPES:
@@ -31,13 +41,7 @@ def start_encounter(mrn, encounter_type, reason):
 
 def close_encounter(encounter_id):
     # bool is a subclass of int, so True would otherwise close encounter 1
-    if (
-        isinstance(encounter_id, bool)
-        or not isinstance(encounter_id, int)
-        or not 1 <= encounter_id <= MAX_SQLITE_INT
-    ):
-        raise ValueError("Encounter id must be a positive whole number.")
-
+    _check_encounter_id(encounter_id)
     with get_connection() as conn:
         cursor = conn.execute(
             "UPDATE encounters "
@@ -74,3 +78,17 @@ def open_encounters():
             "ORDER BY e.started_at",
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def get_encounter(encounter_id):
+    _check_encounter_id(encounter_id)
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT e.id, e.encounter_type, e.reason, e.status, e.started_at, e.ended_at, "
+            "p.mrn, p.first_name, p.last_name "
+            "FROM encounters e "
+            "JOIN patients p ON p.id = e.patient_id "
+            "WHERE e.id = ?",
+            [encounter_id],
+        ).fetchone()
+    return dict(row) if row else None

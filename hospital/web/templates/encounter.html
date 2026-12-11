@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import local_time, vitals_table %}
+{% block title %}Encounter {{ encounter.id }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('chart', mrn=encounter.mrn) }}">← Back to chart</a></p>
+<h2>{{ encounter.encounter_type | capitalize }}: {{ encounter.reason }}</h2>
+<p>{{ encounter.last_name }}, {{ encounter.first_name }} · MRN {{ encounter.mrn }}</p>
+<p>
+  Status {{ encounter.status }} · Started {{ local_time(encounter.started_at) }}
+  {% if encounter.ended_at %}· Ended {{ local_time(encounter.ended_at) }}{% endif %}
+</p>
+
+<h3>Vitals</h3>
+{% if vitals %}
+{{ vitals_table(vitals) }}
+{% else %}
+<p>No vitals recorded.</p>
+{% endif %}
+{% endblock %}

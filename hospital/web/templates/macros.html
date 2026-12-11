@@ -1,0 +1,24 @@
+{% macro local_time(utc) %}{% if utc %}<time datetime="{{ utc | utc_iso }}">{{ utc }} UTC</time>{% endif %}{% endmacro %}
+{% macro cell(value) %}{{ value if value is not none else "—" }}{% endmacro %}
+
+{% macro vitals_table(vitals) %}
+<div class="table-wrap">
+<table>
+  <tr>
+    <th>Recorded</th><th>BP</th><th>Heart rate</th><th>Temp (°F)</th>
+    <th>Breathing</th><th>SpO₂ (%)</th><th>Flags</th>
+  </tr>
+  {% for v in vitals %}
+  <tr>
+    <td>{{ local_time(v.recorded_at) }}</td>
+    <td>{% if v.systolic is not none %}{{ v.systolic }}/{{ v.diastolic }}{% else %}—{% endif %}</td>
+    <td>{{ cell(v.heart_rate) }}</td>
+    <td>{{ cell(v.temperature_f) }}</td>
+    <td>{{ cell(v.resp_rate) }}</td>
+    <td>{{ cell(v.spo2) }}</td>
+    <td>{% for flag in v.flags %}<span class="severe">{{ flag }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endmacro %}

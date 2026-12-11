@@ -133,3 +133,34 @@ def test_unknown_mrn_is_404(client):
 def test_web_pages_do_not_accept_writes(client, patient):
     assert client.post("/").status_code == 405
     assert client.post(f"/patients/{patient}").status_code == 405
+
+
+def test_chart_links_to_each_encounter(client, patient, open_encounter):
+    page = client.get(f"/patients/{patient}").data
+    assert f'href="/encounters/{open_encounter}"'.encode() in page
+
+
+def test_encounter_page_shows_visit_and_patient(client, patient, open_encounter):
+    page = client.get(f"/encounters/{open_encounter}").data
+    assert b"Lovelace, Ada" in page
+    assert f"MRN {patient}".encode() in page
+    assert b"open" in page
+    assert f'href="/patients/{patient}"'.encode() in page
+
+
+def test_encounter_page_shows_vitals_and_flags(client, open_encounter):
+    record_vitals(open_encounter, systolic=150, diastolic=95)
+    page = client.get(f"/encounters/{open_encounter}").data
+    assert b"150/95" in page
+    assert b"High blood pressure" in page
+
+
+def test_encounter_page_without_vitals_says_so(client, open_encounter):
+    assert b"No vitals recorded." in client.get(f"/encounters/{open_encounter}").data
+
+
+@pytest.mark.parametrize(
+    "path", ["/encounters/999", "/encounters/0", "/encounters/abc", f"/encounters/{2**70}"]
+)
+def test_bad_encounter_ids_are_404(client, path):
+    assert client.get(path).status_code == 404
