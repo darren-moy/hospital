@@ -1,16 +1,20 @@
 """Unit tests: Flask routes in app.py (read-only pages)."""
 
+import re
+
 import pytest
 
 from hospital.domain.allergies import add_allergy
 from hospital.domain.conditions import add_condition, resolve_condition
 from hospital.domain.encounters import start_encounter
+from hospital.domain.patients import find_patient_by_mrn, search_by_last_name
 from hospital.domain.vitals import record_vitals
 from hospital.web.app import app
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", False)
     return app.test_client()
 
 
@@ -157,6 +161,71 @@ def test_encounter_page_shows_vitals_and_flags(client, open_encounter):
 
 def test_encounter_page_without_vitals_says_so(client, open_encounter):
     assert b"No vitals recorded." in client.get(f"/encounters/{open_encounter}").data
+
+
+GOOD_FORM = {
+    "first_name": "Grace",
+    "last_name": "Hopper",
+    "date_of_birth": "1906-12-09",
+    "sex": "F",
+}
+
+
+def test_search_page_links_to_register_form(client):
+    assert b'href="/patients/new"' in client.get("/").data
+
+
+def test_register_form_loads(client):
+    r = client.get("/patients/new")
+    assert r.status_code == 200
+    for name in [b"first_name", b"last_name", b"date_of_birth", b"sex"]:
+        assert name in r.data
+
+
+def test_register_creates_patient_and_redirects_to_chart(client):
+    r = client.post("/patients/new", data=GOOD_FORM)
+    assert r.status_code == 302
+    mrn = r.headers["Location"].rsplit("/", 1)[1]
+    assert find_patient_by_mrn(mrn)["last_name"] == "Hopper"
+    assert b"Hopper, Grace" in client.get(r.headers["Location"]).data
+
+
+def test_register_with_bad_input_shows_error_and_keeps_values(client):
+    r = client.post("/patients/new", data={**GOOD_FORM, "date_of_birth": "2020/01/01"})
+    assert r.status_code == 400
+    assert b"YYYY-MM-DD" in r.data
+    assert b'value="Hopper"' in r.data
+    assert search_by_last_name("Hopper") == []
+
+
+@pytest.mark.parametrize("missing", list(GOOD_FORM))
+def test_register_with_a_missing_field_is_an_error_not_a_crash(client, missing):
+    data = {k: v for k, v in GOOD_FORM.items() if k != missing}
+    assert client.post("/patients/new", data=data).status_code == 400
+    assert search_by_last_name("Hopper") == []
+
+
+def test_register_form_escapes_what_was_typed(client):
+    payload = "<b>" + "x" * 60  # too long, so the form is shown again with the value
+    r = client.post("/patients/new", data={**GOOD_FORM, "first_name": payload})
+    assert r.status_code == 400
+    assert b"<b>x" not in r.data
+
+
+def test_register_without_csrf_token_is_rejected(monkeypatch):
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
+    r = app.test_client().post("/patients/new", data=GOOD_FORM)
+    assert r.status_code == 400
+    assert search_by_last_name("Hopper") == []
+
+
+def test_register_with_the_forms_csrf_token_works(monkeypatch):
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
+    browser = app.test_client()  # keeps the session cookie between requests
+    page = browser.get("/patients/new").data.decode()
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+    r = browser.post("/patients/new", data={**GOOD_FORM, "csrf_token": token})
+    assert r.status_code == 302
 
 
 @pytest.mark.parametrize(

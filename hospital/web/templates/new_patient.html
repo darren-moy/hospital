@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Register patient{% endblock %}
+{% block content %}
+<h2>Register patient</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="{{ url_for('new_patient') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p>
+    <label for="first_name">First name</label><br>
+    <input id="first_name" name="first_name" value="{{ form.get('first_name', '') }}" maxlength="50" required>
+  </p>
+  <p>
+    <label for="last_name">Last name</label><br>
+    <input id="last_name" name="last_name" value="{{ form.get('last_name', '') }}" maxlength="50" required>
+  </p>
+  <p>
+    <label for="date_of_birth">Date of birth</label><br>
+    <input id="date_of_birth" name="date_of_birth" type="date" value="{{ form.get('date_of_birth', '') }}" required>
+  </p>
+  <p>
+    <label for="sex">Sex</label><br>
+    <select id="sex" name="sex" required>
+      <option value="">Choose…</option>
+      {% for s in sexes %}
+      <option value="{{ s }}" {% if form.get('sex') == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </p>
+  <button type="submit">Register</button>
+</form>
+{% endblock %}

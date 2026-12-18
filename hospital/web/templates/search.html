@@ -6,6 +6,8 @@
   <input id="q" name="q" value="{{ query }}" minlength="2" maxlength="50" required>
   <button type="submit">Search</button>
 </form>
+<p><a href="{{ url_for('new_patient') }}">Register patient</a></p>
+
 
 {% if error %}
   <p class="error">{{ error }}</p>
