@@ -18,6 +18,7 @@ It tracks patients, allergies, visits (encounters), vital signs and diagnoses (I
 - Web pages for patient search and a basic chart
 - Shows vitals from synthetic patients on their chart
 - Register patients from website + gives unique MRN 
+- Add allergies and problems, as well as resolve problems from the chart 
 
 Validation happens in Python first, then again in the database through `CHECK` constraints, foreign keys and unique indexes in `schema.sql`. So bad data gets rejected even if something skips the Python functions.
 
@@ -124,6 +125,6 @@ tests/            pytest: unit/, regression/, schema/ (generated)
 
 ## Known gaps / todo
 
-- ONLY patient registration works from website so far; allergies, problems, encounters, and vitals can't be added or edited yet 
+- Encounters, vitals, editing existing records can't be done from website yet 
 - No login
 - No migrations: if `schema.sql` changes, delete `hospital.db` and run `python -m hospital.db` again

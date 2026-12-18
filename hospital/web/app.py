@@ -4,8 +4,8 @@ import secrets
 from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFProtect
 
-from hospital.domain.allergies import list_allergies
-from hospital.domain.conditions import list_conditions
+from hospital.domain.allergies import VALID_SEVERITIY, add_allergy, list_allergies
+from hospital.domain.conditions import add_condition, list_conditions, resolve_condition
 from hospital.domain.encounters import get_encounter, list_encounters
 from hospital.domain.patients import (
     VALID_SEX,
@@ -62,23 +62,82 @@ def new_patient():
     ), status
 
 
-@app.route("/patients/<mrn>")
-def chart(mrn):
+def _patient_or_404(mrn):
     patient = find_patient_by_mrn(mrn)
     if patient is None:
         abort(404)
-    show_resolved = request.args.get("resolved") == "1"
+    return patient
+
+
+def _render_chart(patient, show_resolved=False, form=None, errors=None, status=200):
+    # Build chart page, form refills the add forms; errors hold the message
+    mrn = patient["mrn"]
     encounters = list_encounters(mrn)
-    for encounter in encounters:
-        encounter["vitals"] = list_vitals(encounter["id"])
-    return render_template(
+    for visit in encounters:
+        visit["vitals"] = list_vitals(visit["id"])
+    page = render_template(
         "chart.html",
         patient=patient,
         allergies=list_allergies(mrn),
         conditions=list_conditions(mrn, include_resolved=show_resolved),
         encounters=encounters,
         show_resolved=show_resolved,
+        form=form or {},
+        errors=errors or {},
+        severities=sorted(VALID_SEVERITIY),
     )
+    return page, status
+
+
+@app.route("/patients/<mrn>")
+def chart(mrn):
+    patient = _patient_or_404(mrn)
+    return _render_chart(patient, show_resolved=request.args.get("resolved") == "1")
+
+
+@app.post("/patients/<mrn>/allergies")
+def create_allergy(mrn):
+    patient = _patient_or_404(mrn)
+    form = request.form
+    try:
+        add_allergy(
+            mrn,
+            form.get("substance", ""),
+            form.get("severity", ""),
+            form.get("reaction", ""),
+        )
+    except ValueError as exc:
+        return _render_chart(patient, form=form, errors={"allergy": str(exc)}, status=400)
+    return redirect(url_for("chart", mrn=mrn))
+
+
+@app.post("/patients/<mrn>/conditions")
+def create_condition(mrn):
+    patient = _patient_or_404(mrn)
+    form = request.form
+    try:
+        add_condition(
+            mrn,
+            form.get("icd10_code", ""),
+            form.get("description", ""),
+            form.get("onset_date") or None,  # an empty date box means "unknown"
+        )
+    except ValueError as exc:
+        return _render_chart(patient, form=form, errors={"condition": str(exc)}, status=400)
+    return redirect(url_for("chart", mrn=mrn))
+
+
+@app.post("/patients/<mrn>/conditions/<int:condition_id>/resolve")
+def resolve_problem(mrn, condition_id):
+    patient = _patient_or_404(mrn)
+    # resolve_condition only takes an id, so check it is one of this patient's active problems
+    if condition_id not in {c["id"] for c in list_conditions(mrn)}:
+        abort(404)
+    try:
+        resolve_condition(condition_id)
+    except ValueError as exc:
+        return _render_chart(patient, errors={"condition": str(exc)}, status=400)
+    return redirect(url_for("chart", mrn=mrn))
 
 
 @app.route("/encounters/<int:encounter_id>")

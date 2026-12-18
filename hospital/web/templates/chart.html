@@ -22,6 +22,32 @@
 {% else %}
 <p>No allergies recorded.</p>
 {% endif %}
+<details {% if errors.allergy %}open{% endif %}>
+  <summary>Add allergy</summary>
+  {% if errors.allergy %}<p class="error">{{ errors.allergy }}</p>{% endif %}
+  <form method="post" action="{{ url_for('create_allergy', mrn=patient.mrn) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p>
+      <label for="substance">Substance</label><br>
+      <input id="substance" name="substance" value="{{ form.get('substance', '') }}" maxlength="100" required>
+    </p>
+    <p>
+      <label for="severity">Severity</label><br>
+      <select id="severity" name="severity" required>
+        <option value="">Choose…</option>
+        {% for s in severities %}
+        <option value="{{ s }}" {% if form.get('severity') == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </p>
+    <p>
+      <label for="reaction">Reaction (optional)</label><br>
+      <input id="reaction" name="reaction" value="{{ form.get('reaction', '') }}" maxlength="200">
+    </p>
+    <button type="submit">Add allergy</button>
+  </form>
+</details>
+
 
 <h3>{{ "Problems" if show_resolved else "Active problems" }}</h3>
 <p>
@@ -36,7 +62,7 @@
 <table>
   <tr>
     <th>ICD-10</th><th>Description</th><th>Onset</th>
-    {% if show_resolved %}<th>Status</th><th>Resolved</th>{% endif %}
+    {% if show_resolved %}<th>Status</th><th>Resolved</th>{% endif %}<th></th>
   </tr>
   {% for c in conditions %}
   <tr class="{{ 'resolved' if c.status == 'resolved' else '' }}">
@@ -47,6 +73,15 @@
     <td>{{ c.status }}</td>
     <td>{{ c.resolved_date or "—" }}</td>
     {% endif %}
+    <td>
+      {% if c.status == 'active' %}
+      <form method="post" action="{{ url_for('resolve_problem', mrn=patient.mrn, condition_id=c.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Resolve</button>
+      </form>
+      {% endif %}
+    </td>
+
   </tr>
   {% endfor %}
 </table>
@@ -54,6 +89,27 @@
 {% else %}
 <p>{% if show_resolved %}No problems recorded.{% else %}No active problems recorded.{% endif %}</p>
 {% endif %}
+<details {% if errors.condition %}open{% endif %}>
+  <summary>Add problem</summary>
+  {% if errors.condition %}<p class="error">{{ errors.condition }}</p>{% endif %}
+  <form method="post" action="{{ url_for('create_condition', mrn=patient.mrn) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p>
+      <label for="icd10_code">ICD-10 code</label><br>
+      <input id="icd10_code" name="icd10_code" value="{{ form.get('icd10_code', '') }}" maxlength="8" required>
+    </p>
+    <p>
+      <label for="description">Description</label><br>
+      <input id="description" name="description" value="{{ form.get('description', '') }}" maxlength="200" required>
+    </p>
+    <p>
+      <label for="onset_date">Onset date (optional)</label><br>
+      <input id="onset_date" name="onset_date" type="date" value="{{ form.get('onset_date', '') }}">
+    </p>
+    <button type="submit">Add problem</button>
+  </form>
+</details>
+
 
 
 <h3>Encounters</h3>

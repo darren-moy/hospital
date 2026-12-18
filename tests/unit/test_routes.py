@@ -4,10 +4,10 @@ import re
 
 import pytest
 
-from hospital.domain.allergies import add_allergy
-from hospital.domain.conditions import add_condition, resolve_condition
+from hospital.domain.allergies import add_allergy, list_allergies
+from hospital.domain.conditions import add_condition, list_conditions, resolve_condition
 from hospital.domain.encounters import start_encounter
-from hospital.domain.patients import find_patient_by_mrn, search_by_last_name
+from hospital.domain.patients import find_patient_by_mrn, register_patient, search_by_last_name
 from hospital.domain.vitals import record_vitals
 from hospital.web.app import app
 
@@ -233,3 +233,93 @@ def test_register_with_the_forms_csrf_token_works(monkeypatch):
 )
 def test_bad_encounter_ids_are_404(client, path):
     assert client.get(path).status_code == 404
+
+
+def test_chart_has_add_allergy_and_add_problem_forms(client, patient):
+    page = client.get(f"/patients/{patient}").data
+    assert f'action="/patients/{patient}/allergies"'.encode() in page
+    assert f'action="/patients/{patient}/conditions"'.encode() in page
+
+
+def test_add_allergy_from_the_chart(client, patient):
+    data = {"substance": "Penicillin", "severity": "severe", "reaction": "Hives"}
+    r = client.post(f"/patients/{patient}/allergies", data=data)
+    assert r.status_code == 302
+    assert r.headers["Location"].endswith(f"/patients/{patient}")
+    assert list_allergies(patient)[0]["substance"] == "Penicillin"
+
+
+def test_add_allergy_error_shows_message_and_keeps_values(client, patient):
+    add_allergy(patient, "Penicillin", "mild")
+    r = client.post(
+        f"/patients/{patient}/allergies",
+        data={"substance": "penicillin", "severity": "severe"},
+    )
+    assert r.status_code == 400
+    assert b"already on this patient" in r.data
+    assert b'value="penicillin"' in r.data
+    assert b"Lovelace, Ada" in r.data  # the chart is still there
+
+
+def test_add_problem_from_the_chart(client, patient):
+    data = {"icd10_code": "e11.9", "description": "Type 2 diabetes", "onset_date": "2020-01-01"}
+    r = client.post(f"/patients/{patient}/conditions", data=data)
+    assert r.status_code == 302
+    assert list_conditions(patient)[0]["icd10_code"] == "E11.9"
+
+
+def test_add_problem_with_blank_onset_date_is_allowed(client, patient):
+    data = {"icd10_code": "I10", "description": "Hypertension", "onset_date": ""}
+    assert client.post(f"/patients/{patient}/conditions", data=data).status_code == 302
+    assert list_conditions(patient)[0]["onset_date"] is None
+
+
+def test_add_problem_error_shows_message(client, patient):
+    data = {"icd10_code": "banana", "description": "Nope"}
+    r = client.post(f"/patients/{patient}/conditions", data=data)
+    assert r.status_code == 400
+    assert b"ICD-10 code must look like" in r.data
+    assert list_conditions(patient) == []
+
+
+def test_resolve_problem_from_the_chart(client, patient):
+    condition_id = add_condition(patient, "J10.1", "Influenza")
+    r = client.post(f"/patients/{patient}/conditions/{condition_id}/resolve")
+    assert r.status_code == 302
+    assert list_conditions(patient) == []
+    assert list_conditions(patient, include_resolved=True)[0]["status"] == "resolved"
+
+
+def test_resolve_button_only_on_active_problems(client, patient):
+    active = add_condition(patient, "I10", "Hypertension")
+    done = add_condition(patient, "J10.1", "Influenza")
+    resolve_condition(done)
+    page = client.get(f"/patients/{patient}?resolved=1").data
+    assert f"/conditions/{active}/resolve".encode() in page
+    assert f"/conditions/{done}/resolve".encode() not in page
+
+
+def test_cannot_resolve_another_patients_problem(client, patient):
+    other = register_patient("Alan", "Turing", "1912-06-23", "M")
+    condition_id = add_condition(other, "J10.1", "Influenza")
+    r = client.post(f"/patients/{patient}/conditions/{condition_id}/resolve")
+    assert r.status_code == 404
+    assert len(list_conditions(other)) == 1  # still active
+
+
+def test_resolving_an_unknown_problem_is_404(client, patient):
+    assert client.post(f"/patients/{patient}/conditions/999/resolve").status_code == 404
+
+
+def test_chart_forms_for_unknown_patient_are_404(client):
+    assert client.post("/patients/999999/allergies", data={}).status_code == 404
+    assert client.post("/patients/999999/conditions", data={}).status_code == 404
+
+
+def test_chart_forms_reject_posts_without_a_csrf_token(monkeypatch, patient):
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
+    r = app.test_client().post(
+        f"/patients/{patient}/allergies", data={"substance": "Latex", "severity": "mild"}
+    )
+    assert r.status_code == 400
+    assert list_allergies(patient) == []
