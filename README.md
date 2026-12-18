@@ -17,6 +17,7 @@ It tracks patients, allergies, visits (encounters), vital signs and diagnoses (I
 - A problem list using ICD-10 codes (`I10`, `E11.9`), active or resolved
 - Web pages for patient search and a basic chart
 - Shows vitals from synthetic patients on their chart
+- Register patients from website + gives unique MRN 
 
 Validation happens in Python first, then again in the database through `CHECK` constraints, foreign keys and unique indexes in `schema.sql`. So bad data gets rejected even if something skips the Python functions.
 
@@ -72,7 +73,7 @@ python -m hospital.web.app
 
 Go to http://127.0.0.1:5000. Search a last name (2+ letters) and click an MRN to open the chart.
 
-The site is read-only right now. To add data, use the Python functions:
+You can register patients from the site. Everything else is still added through python functions for the time being.
 
 ```python
 from hospital.domain.patients import register_patient
@@ -123,6 +124,6 @@ tests/            pytest: unit/, regression/, schema/ (generated)
 
 ## Known gaps / todo
 
-- Can't add or edit records from the website yet
+- ONLY patient registration works from website so far; allergies, problems, encounters, and vitals can't be added or edited yet 
 - No login
 - No migrations: if `schema.sql` changes, delete `hospital.db` and run `python -m hospital.db` again

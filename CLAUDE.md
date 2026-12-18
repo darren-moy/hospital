@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A small patient-records app: plain Python domain modules (stdlib `sqlite3` only) over a single SQLite file, with a read-only Flask web layer on top. There is no CLI yet. The domain modules expose plain functions; [hospital/web/app.py](hospital/web/app.py) calls them and renders Jinja templates from `hospital/web/templates/`. Ruff handles linting and formatting ([ruff.toml](ruff.toml)), and GitHub Actions runs Ruff and the tests on Windows, macOS and Linux.
+A small patient-records app: plain Python domain modules (stdlib `sqlite3` only) over a single SQLite file, with a read-only Flask web layer on top. There is no CLI yet. The domain modules expose plain functions; [hospital/web/app.py](hospital/web/app.py) calls them and renders Jinja templates from `hospital/web/templates/`. Ruff handles linting and formatting ([ruff.toml](ruff.toml)), and GitHub Actions runs Ruff and the tests on Windows, macOS and Linux.Forms POST with a CSRF token (CSRFProtect), redirect to the chart on success, and re-show the form with the ValueError message (status 400) on failure. SECRET_KEY comes from the environment; without it a random key is made at startup.
 
 ## Layout
 
