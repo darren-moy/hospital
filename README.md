@@ -68,11 +68,19 @@ Run these from the repo root, which is where `hospital.db` gets created.
 
 ## Running it
 
+The app needs a `SECRET_KEY` (used to sign form tokens). Put one in a `.env` file at the repo root, which is gitignored:
+
+```bash
+python -c "import secrets; print('SECRET_KEY=' + secrets.token_hex(32))" > .env
+```
+
+Then start it:
+
 ```bash
 python -m hospital.web.app
 ```
 
-Go to http://127.0.0.1:5000. Search a last name (2+ letters) and click an MRN to open the chart.
+Go to http://127.0.0.1:5001. Search a last name (2+ letters) and click an MRN to open the chart.
 
 You can register patients from the site. Everything else is still added through python functions for the time being.
 

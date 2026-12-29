@@ -3,7 +3,7 @@ import sqlite3
 from hospital.db import get_connection
 from hospital.domain.patients import _clean_text, _get_patient_id
 
-VALID_SEVERITIY = {"mild", "moderate", "severe"}
+VALID_SEVERITY = {"mild", "moderate", "severe"}
 MAX_SUBSTANCE_LENGTH = 100
 MAX_REACTION_LENGTH = 200
 
@@ -14,7 +14,7 @@ def add_allergy(mrn, substance, severity, reaction=None):
         raise ValueError(f"Substance must be 1 to {MAX_SUBSTANCE_LENGTH} characters.")
 
     severity = _clean_text(severity, "Severity").lower()
-    if severity not in VALID_SEVERITIY:
+    if severity not in VALID_SEVERITY:
         raise ValueError("Severity must be: mild, moderate, severe.")
 
     if reaction is not None:

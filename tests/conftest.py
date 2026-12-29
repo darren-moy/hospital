@@ -1,9 +1,12 @@
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+# app.py refuses to start without SECRET_KEY; CI and fresh clones have no .env
+os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
 
 from hospital import db
 

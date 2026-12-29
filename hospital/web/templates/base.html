@@ -14,11 +14,18 @@
     .severe { color: #b00020; font-weight: bold; }
     .resolved { color: #666; }
     td form { margin: 0; }
+    .success { color: #1b5e20; }
   </style>
 </head>
 <body>
   <div class="banner">Demo with synthetic data. Not for clinical use.</div>
   <h1><a href="{{ url_for('search') }}">Mini EHR</a></h1>
+  <nav><a href="{{ url_for('new_patient') }}">Register patient</a></nav>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <p class="{{ 'error' if category == 'error' else 'success' }}">{{ message }}</p>
+    {% endfor %}
+  {% endwith %}
   {% block content %}{% endblock %}
   <script>
     // Timestamps are stored in UTC; show them in the viewer's local time.

@@ -1,10 +1,10 @@
 import os
-import secrets
 
-from flask import Flask, abort, redirect, render_template, request, url_for
+from dotenv import load_dotenv
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFProtect
 
-from hospital.domain.allergies import VALID_SEVERITIY, add_allergy, list_allergies
+from hospital.domain.allergies import VALID_SEVERITY, add_allergy, list_allergies
 from hospital.domain.conditions import add_condition, list_conditions, resolve_condition
 from hospital.domain.encounters import get_encounter, list_encounters
 from hospital.domain.patients import (
@@ -15,8 +15,14 @@ from hospital.domain.patients import (
 )
 from hospital.domain.vitals import list_vitals
 
+load_dotenv()
+
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+
+secret_key = os.environ.get("SECRET_KEY")
+if not secret_key:
+    raise RuntimeError("SECRET_KEY is not set. Add it to your .env file.")
+app.config["SECRET_KEY"] = secret_key
 CSRFProtect(app)
 
 
@@ -54,6 +60,7 @@ def new_patient():
         except ValueError as exc:
             error = str(exc)
         else:
+            flash(f"Registered patient with MRN {mrn}.")
             # redirect after successful POST so a refresh doesn't register twice
             return redirect(url_for("chart", mrn=mrn))
     status = 400 if error else 200
@@ -84,7 +91,7 @@ def _render_chart(patient, show_resolved=False, form=None, errors=None, status=2
         show_resolved=show_resolved,
         form=form or {},
         errors=errors or {},
-        severities=sorted(VALID_SEVERITIY),
+        severities=sorted(VALID_SEVERITY),
     )
     return page, status
 
@@ -153,4 +160,4 @@ def encounter(encounter_id):
 
 if __name__ == "__main__":
     # Debug mode's error page can run code, so it stays off unless FLASK_DEBUG=1 is set locally
-    app.run(host="127.0.0.1", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")
+    app.run(host="127.0.0.1", port=5001, debug=os.environ.get("FLASK_DEBUG") == "1")

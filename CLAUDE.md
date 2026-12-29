@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A small patient-records app: plain Python domain modules (stdlib `sqlite3` only) over a single SQLite file, with a read-only Flask web layer on top. There is no CLI yet. The domain modules expose plain functions; [hospital/web/app.py](hospital/web/app.py) calls them and renders Jinja templates from `hospital/web/templates/`. Ruff handles linting and formatting ([ruff.toml](ruff.toml)), and GitHub Actions runs Ruff and the tests on Windows, macOS and Linux.Forms POST with a CSRF token (CSRFProtect), redirect to the chart on success, and re-show the form with the ValueError message (status 400) on failure. SECRET_KEY comes from the environment; without it a random key is made at startup.
+A small patient-records app: plain Python domain modules (stdlib `sqlite3` only) over a single SQLite file, with a read-only Flask web layer on top. There is no CLI yet. The domain modules expose plain functions; [hospital/web/app.py](hospital/web/app.py) calls them and renders Jinja templates from `hospital/web/templates/`. Ruff handles linting and formatting ([ruff.toml](ruff.toml)), and GitHub Actions runs Ruff and the tests on Windows, macOS and Linux. Forms POST with a CSRF token (CSRFProtect), redirect to the chart on success, and re-show the form with the ValueError message (status 400) on failure. `SECRET_KEY` comes from the environment or a gitignored `.env` file (loaded with python-dotenv); the app refuses to start without it. `tests/conftest.py` sets a test-only key.
 
 ## Layout
 
@@ -34,7 +34,7 @@ python -m hospital.seed
 # Exercise the functions interactively (run from the repo root)
 python -c "from hospital.domain.patients import register_patient; print(register_patient('Ada', 'Lovelace', '1815-12-10', 'F'))"
 
-# Run the web app at http://127.0.0.1:5000 (debug mode only when FLASK_DEBUG=1)
+# Run the web app at http://127.0.0.1:5001 (debug mode only when FLASK_DEBUG=1; not 5000, which macOS's AirPlay Receiver uses)
 python -m hospital.web.app
 
 # Tests
@@ -46,14 +46,14 @@ ruff check .
 ruff format .
 ```
 
-This project is worked on from both Windows and macOS. `venv/` lives at the repo root and is gitignored, so each machine needs its own. Install dependencies with `pip install -r requirements-dev.txt` (app plus pytest); a server only needs `requirements.txt`. Activate the venv first so that `python` resolves on both systems:
+This project is worked on from both Windows and macOS. `venv/` lives at the repo root and is gitignored, so each machine needs its own. Install dependencies with `pip install -r requirements-dev.txt` (app plus pytest); a server only needs `requirements.txt`. Use Python 3.15 on both machines (the python.org installer), matching CI. Activate the venv first so that `python` resolves on both systems:
 
 | | Create | Activate | Interpreter path |
 | --- | --- | --- | --- |
-| **Windows** | `python -m venv venv` | `venv\Scripts\activate` | `venv/Scripts/python.exe` |
-| **macOS** | `/usr/bin/python3 -m venv venv` | `source venv/bin/activate` | `venv/bin/python` |
+| **Windows** | `py -3.15 -m venv venv` | `venv\Scripts\activate` | `venv/Scripts/python.exe` |
+| **macOS** | `python3.15 -m venv venv` | `source venv/bin/activate` | `venv/bin/python` |
 
-`STRICT` tables need SQLite 3.37+, and Python uses its own bundled SQLite. On macOS, the default `python3` (3.10.2) has 3.35.5 and fails with `near "STRICT": syntax error`, so build the venv from `/usr/bin/python3`. Rerunning `venv` over an existing one doesn't replace its Python, so delete `venv/` first. Check the version with `python -c "import sqlite3; print(sqlite3.sqlite_version)"`.
+Don't build the venv from macOS's `/usr/bin/python3`: it is 3.9, and the pinned packages (e.g. click 8.2+, pytest 9) need 3.10+. `STRICT` tables need SQLite 3.37+, and Python uses its own bundled SQLite; the python.org 3.15 build is well past that, but an older `python3` on PATH (e.g. 3.10.2 with SQLite 3.35.5) fails with `near "STRICT": syntax error`. Rerunning `venv` over an existing one doesn't replace its Python, so delete `venv/` first. Check the version with `python -c "import sqlite3; print(sqlite3.sqlite_version)"`.
 
 `tests/conftest.py` has an autouse fixture that points `db.DB_PATH` at a temporary file, so tests never touch `hospital.db`. It also provides `patient`, `open_encounter`, and `closed_encounter` fixtures. `tests/schema/` is generated and maintained by the `schema-test-writer` agent (`.claude/agents/`); put hand-written tests elsewhere under `tests/`:
 
